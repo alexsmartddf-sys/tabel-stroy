@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Табель Строй">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f172a'/%3E%3Crect x='20' y='24' width='60' height='52' rx='8' fill='%232563eb'/%3E%3Cpath d='M32 42h36M32 54h24M32 66h16' stroke='%23ffffff' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='70' cy='66' r='8' fill='%2310b981'/%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f172a'/%3E%3Crect x='20' y='24' width='60' height='52' rx='8' fill='%232563eb'/%3E%3Cpath d='M32 42h36M32 54h24M32 66h16' stroke='%23ffffff' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='70' cy='66' r='8' fill='%2310b981'/%3E%3C/svg%3E">
+    <title>Табель Строй — Прототип Android (Material 3)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Базовые настройки шрифта и скроллбаров для нативного ощущения Android */
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #e2e8f0;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 24px 24px;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Скрываем полосы прокрутки внутри мобильного контейнера, сохраняя скролл */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Тонкий скроллбар для таблицы-шахматки */
+        .thin-scroll::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .thin-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .thin-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+
+        /* Плавные анимации модальных окон и тостов */
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+
+        /* Тень для фиксированного столбца в шахматке */
+        .sticky-col-shadow {
+            box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+        }
+
+        /* Анимация живого эквалайзера при записи голоса */
+        @keyframes wavePulse {
+            0%, 100% { transform: scaleY(0.25); }
+            50% { transform: scaleY(1); }
+        }
+        .wave-bar {
+            transform-origin: center;
+            animation: wavePulse 0.75s ease-in-out infinite;
+        }
+
+        /* Оформление рамки смартфона на десктопе */
+        @media (min-width: 640px) {
+            .phone-frame {
+                width: 412px;
+                height: 860px;
+                border-radius: 42px;
+                border: 12px solid #0f172a;
+                box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(255,255,255,0.2) inset;
+                overflow: hidden;
+            }
+        }
+        @media (max-width: 639px) {
+            .phone-frame {
+                width: 100vw;
+                height: 100dvh;
+                border-radius: 0;
+                border: none;
+            }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen sm:p-6">
+
+    <!-- Контейнер-рамка смартфона -->
+    <div id="app-shell" class="phone-frame bg-slate-50 flex flex-col relative mx-auto overflow-hidden select-none">
+
+        <!-- Имитация статус-бара Android -->
+        <div class="bg-slate-900 text-white px-5 py-1.5 flex items-center justify-between text-[11px] font-medium shrink-0 z-30">
+            <span id="status-clock">08:45</span>
+            <div class="flex items-center gap-2">
+                <span id="status-net-icon" class="text-amber-400">● Офлайн</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21L15.6 16.2C14.6 15.45 13.35 15 12 15C10.65 15 9.4 15.45 8.4 16.2L12 21ZM12 3C7.95 3 4.21 4.34 1.2 6.6L3 9C5.5 7.12 8.62 6 12 6C15.38 6 18.5 7.12 21 9L22.8 6.6C19.79 4.34 16.05 3 12 3ZM12 9C9.3 9 6.81 9.89 4.8 11.4L6.6 13.8C8.1 12.67 9.97 12 12 12C14.03 12 15.9 12.67 17.4 13.8L19.2 11.4C17.19 9.89 14.7 9 12 9Z"/></svg>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M16.67 4H15V2H9v2H7.33C6.6 4 6 4.6 6 5.33v15.33C6 21.4 6.6 22 7.33 22h9.33c.74 0 1.34-.6 1.34-1.33V5.33C18 4.6 17.4 4 16.67 4z"/></svg>
+            </div>
+        </div>
+
+        <!-- Основная рабочая область (меняется динамически) -->
+        <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar bg-slate-50 relative pb-20"></main>
+
+        <!-- Нижняя панель навигации Material 3 -->
+        <nav class="bg-white border-t border-slate-200 px-2 pt-2 pb-3 flex items-center justify-around shrink-0 z-30 absolute bottom-0 left-0 right-0 shadow-[0_-4px_12px_rgba(15,23,42,0.04)]" id="bottom-nav">
+            <!-- Кнопки навигации рендерятся через JS -->
+        </nav>
+
+        <!-- Тост-уведомление -->
+        <div id="toast" class="fixed sm:absolute bottom-24 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-200 z-50 whitespace-nowrap">
+            <span id="toast-icon">✅</span>
+            <span id="toast-msg">Сохранено</span>
+        </div>
+
+        <!-- Контейнер для модальных окон (Bottom Sheet / Dialog) -->
+        <div id="modal-root" class="fixed sm:absolute inset-0 z-40 hidden"></div>
+
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ИСХОДНЫЕ ДАННЫЕ И СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+        // ============================================================
+
+        const STATUS_META = {
+            'Я':  { label: 'Явка',       bg: 'bg-emerald-600', lightBg: 'bg-emerald-50',  text: 'text-emerald-700', border: 'border-emerald-200', badge: 'bg-emerald-100 text-emerald-800' },
+            'Н':  { label: 'Неявка',     bg: 'bg-rose-600',    lightBg: 'bg-rose-50',     text: 'text-rose-700',    border: 'border-rose-200',    badge: 'bg-rose-100 text-rose-800' },
+            'В':  { label: 'Выходной',   bg: 'bg-slate-500',   lightBg: 'bg-slate-100',   text: 'text-slate-600',   border: 'border-slate-300',   badge: 'bg-slate-200 text-slate-700' },
+            'Б':  { label: 'Больничный', bg: 'bg-blue-600',    lightBg: 'bg-blue-50',     text: 'text-blue-700',    border: 'border-blue-200',    badge: 'bg-blue-100 text-blue-800' },
+            'О':  { label: 'Отпуск',     bg: 'bg-violet-600',  lightBg: 'bg-violet-50',   text: 'text-violet-700',  border: 'border-violet-200',  badge: 'bg-violet-100 text-violet-800' },
+            'ПР': { label: 'Простой',    bg: 'bg-amber-500',   lightBg: 'bg-amber-50',    text: 'text-amber-800',   border: 'border-amber-300',   badge: 'bg-amber-100 text-amber-800' }
+        };
+
+        const HOUR_OPTIONS = [0, 4, 8, 10, 12];
+        const TOTAL_DAYS_DEC = 31;
+
+        const state = {
+            activeTab: 'shift', // sites | shift | timesheet | people | more
+            selectedSiteId: 'site-1',
+            timesheetSiteFilter: 'all', // all | site-1 | site-2 | site-3
+            selectedDay: 23, // 23 дек 2026
+            selectedCrew: 'Бетон-1',
+            isOnline: false,
+            isSyncing: false,
+            periodLocked: false,
+            pendingChangesCount: 4,
+            lastSyncTime: 'Сегодня, 07:15',
+            peopleSearch: '',
+            selectedEmployeeId: null, // Если задан, открыта карточка сотрудника
+
+            // Состояние голосового ввода и черновиков
+            voiceState: {
+                isRecording: false,
+                transcript: '',
+                lastTranscript: '',
+                drafts: [],
+                source: 'simulated', // 'simulated' | 'webspeech'
+                error: ''
+            },
+
+            sites: [
+                {
+                    id: 'site-1',
+                    name: 'ЖК «Северный», корп. 2',
+                    address: 'ул. Полярная, 18',
+                    status: 'В работе',
+                    crews: ['Бетон-1', 'Арматура-2'],
+                    workersCount: 6,
+                    color: 'bg-emerald-500',
+                    shortCode: 'СЕВ'
+                },
+                {
+                    id: 'site-2',
+                    name: 'Школа №14, фасад',
+                    address: 'пр-т Мира, 42',
+                    status: 'В работе',
+                    crews: ['Фасад-1'],
+                    workersCount: 4,
+                    color: 'bg-blue-500',
+                    shortCode: 'ШК14'
+                },
+                {
+                    id: 'site-3',
+                    name: 'Складской комплекс «Юг»',
+                    address: 'Промзона, сектор Б',
+                    status: 'Завершение',
+                    crews: ['Сварка-1'],
+                    workersCount: 3,
+                    color: 'bg-amber-500',
+                    shortCode: 'ЮГ'
+                }
+            ],
+
+            employees: [
+                {
+                    id: 'emp-1',
+                    name: 'Иванов А.С.',
+                    fullName: 'Иванов Алексей Сергеевич',
+                    role: 'Монолитчик',
+                    grade: 4,
+                    crew: 'Бетон-1',
+                    hourlyRate: 520,
+                    permitWarning: '⚠️ Допуск до 28.12',
+                    permitOk: false,
+                    phone: '+7 (912) 450-11-22'
+                },
+                {
+                    id: 'emp-2',
+                    name: 'Петров В.И.',
+                    fullName: 'Петров Виктор Иванович',
+                    role: 'Арматурщик',
+                    grade: 4,
+                    crew: 'Бетон-1',
+                    hourlyRate: 490,
+                    permitWarning: null,
+                    permitOk: true,
+                    phone: '+7 (912) 450-33-44'
+                },
+                {
+                    id: 'emp-3',
+                    name: 'Сидоров К.М.',
+                    fullName: 'Сидоров Константин Михайлович',
+                    role: 'Сварщик',
+                    grade: 5,
+                    crew: 'Бетон-1',
+                    hourlyRate: 580,
+                    permitWarning: null,
+                    permitOk: true,
+                    phone: '+7 (912) 450-55-66'
+                },
+                {
+                    id: 'emp-4',
+                    name: 'Смирнов Д.О.',
+                    fullName: 'Смирнов Дмитрий Олегович',
+                    role: 'Разнорабочий',
+                    grade: 2,
+                    crew: 'Бетон-1',
+                    hourlyRate: 380,
+                    permitWarning: null,
+                    permitOk: true,
+                    phone: '+7 (912) 450-77-88'
+                },
+                {
+                    id: 'emp-5',
+                    name: 'Козлов Н.П.',
+                    fullName: 'Козлов Николай Петрович',
+                    role: 'Электромонтажник',
+                    grade: 4,
+                    crew: 'Бетон-1',
+                    hourlyRate: 540,
+                    permitWarning: '⚠️ Медосмотр до 30.12',
+                    permitOk: false,
+                    phone: '+7 (912) 450-99-00'
+                },
+                {
+                    id: 'emp-6',
+                    name: 'Морозов Е.В.',
+                    fullName: 'Морозов Евгений Валерьевич',
+                    role: 'Бетонщик',
+                    grade: 3,
+                    crew: 'Бетон-1',
+                    hourlyRate: 460,
+                    permitWarning: null,
+                    permitOk: true,
+                    phone: '+7 (912) 450-12-34'
+                }
+            ],
+
+            // Логи табеля: ключ `${empId}_${day}` -> { status, hours, overtime, siteId, split?, comment }
+            logs: {},
+
+            // Финансовые операции отдельно от часов (авансы, удержания, премии)
+            adjustments: [
+                { id: 'adj-1', empId: 'emp-1', date: '10 дек', title: 'Аванс', amount: -15000 },
+                { id: 'adj-2', empId: 'emp-1', date: '15 дек', title: 'Спецодежда', amount: -3500 },
+                { id: 'adj-3', empId: 'emp-1', date: '20 дек', title: 'Премия за срок', amount: 5000 },
+                { id: 'adj-4', empId: 'emp-2', date: '10 дек', title: 'Аванс', amount: -12000 },
+                { id: 'adj-5', empId: 'emp-3', date: '10 дек', title: 'Аванс', amount: -18000 },
+                { id: 'adj-6', empId: 'emp-4', date: '12 дек', title: 'Аванс', amount: -8000 }
+            ]
+        };
+
+        // Заполняем реалистичный декабрь 2026
+        function seedLogs() {
+            const weekendDays = new Set([5, 6, 12, 13, 19, 20, 26, 27]);
+            state.employees.forEach((emp, idx) => {
+                for (let d = 1; d <= 23; d++) {
+                    const key = `${emp.id}_${d}`;
+                    if (weekendDays.has(d)) {
+                        state.logs[key] = { status: 'В', hours: 0, overtime: 0, siteId: 'site-1', split: null, comment: '' };
+                        continue;
+                    }
+                    // Сценарии для наглядности
+                    if (emp.id === 'emp-1' && d === 2) {
+                        state.logs[key] = { status: 'Я', hours: 8, overtime: 2, siteId: 'site-1', split: null, comment: 'Заливка плиты' };
+                    } else if (emp.id === 'emp-2' && (d === 3 || d === 4)) {
+                        state.logs[key] = { status: 'Б', hours: 0, overtime: 0, siteId: 'site-1', split: null, comment: 'Больничный лист' };
+                    } else if (emp.id === 'emp-3' && (d === 1 || d === 16)) {
+                        // Разделение между двумя объектами: 4 часа Северный + 4 часа Школа №14
+                        state.logs[key] = { status: 'Я', hours: 8, overtime: 0, siteId: 'site-1', split: { 'site-1': 4, 'site-2': 4 }, comment: 'Половина дня на Школе №14' };
+                    } else if (emp.id === 'emp-4' && d === 23) {
+                        state.logs[key] = { status: 'ПР', hours: 4, overtime: 0, siteId: 'site-1', split: null, comment: 'Простой (кран занят)' };
+                    } else if (emp.id === 'emp-3' && d === 23) {
+                        state.logs[key] = { status: 'Б', hours: 0, overtime: 0, siteId: 'site-1', split: null, comment: 'Справка от врача' };
+                    } else if (emp.id === 'emp-5' && d === 10) {
+                        state.logs[key] = { status: 'О', hours: 0, overtime: 0, siteId: 'site-2', split: null, comment: 'Отгул за переработку' };
+                    } else if (d === 23 && emp.id === 'emp-2') {
+                        state.logs[key] = { status: 'Я', hours: 8, overtime: 0, siteId: 'site-1', split: null, comment: 'Поздно вышел' };
+                    } else if (d === 23 && emp.id === 'emp-1') {
+                        state.logs[key] = { status: 'Я', hours: 8, overtime: 2, siteId: 'site-1', split: null, comment: '' };
+                    } else {
+                        const siteId = (emp.id === 'emp-5' && d % 3 === 0) ? 'site-2' : (emp.id === 'emp-6' && d > 17 ? 'site-3' : 'site-1');
+                        const overtime = (d === 23 && emp.id === 'emp-1') ? 2 : 0;
+                        state.logs[key] = { status: 'Я', hours: 8, overtime, siteId, split: null, comment: '' };
+                    }
+                }
+            });
+        }
+        seedLogs();
+
+        // ============================================================
+        // 2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+        // ============================================================
+
+        function getSiteById(siteId) {
+            return state.sites.find(s => s.id === siteId) || state.sites[0];
+        }
+
+        function formatMoney(amount) {
+            return new Intl.NumberFormat('ru-RU').format(Math.round(amount || 0)) + ' ₽';
+        }
+
+        function getEmployeeMonthStats(empId) {
+            const emp = state.employees.find(e => e.id === empId);
+            let totalHours = 0;
+            let totalOvertime = 0;
+            for (let d = 1; d <= TOTAL_DAYS_DEC; d++) {
+                const log = state.logs[`${empId}_${d}`];
+                if (!log) continue;
+                if (log.status === 'Я' || log.status === 'ПР') {
+                    totalHours += (log.hours || 0);
+                    totalOvertime += (log.overtime || 0);
+                }
+            }
+            const totalShifts = totalHours / 8;
+            const rate = emp ? emp.hourlyRate : 0;
+            const grossPay = (totalHours * rate) + (totalOvertime * rate * 1.5);
+            const empAdjustments = state.adjustments.filter(a => a.empId === empId);
+            const adjSum = empAdjustments.reduce((sum, a) => sum + a.amount, 0);
+            const netPay = grossPay + adjSum;
+
+            return {
+                totalHours,
+                totalOvertime,
+                totalShifts,
+                grossPay,
+                empAdjustments,
+                adjSum,
+                netPay
+            };
+        }
+
+        let _toastTimer = null;
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-msg');
+            const iconEl = document.getElementById('toast-icon');
+            if (!toast || !msgEl || !iconEl) return;
+            msgEl.textContent = msg;
+            iconEl.textContent = icon;
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            toast.classList.add('opacity-100');
+            clearTimeout(_toastTimer);
+            _toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 2200);
+        }
+
+        function renderStatusHeader() {
+            const netEl = document.getElementById('status-net-icon');
+            if (!netEl) return;
+            if (state.isOnline) {
+                netEl.textContent = '● Онлайн';
+                netEl.className = 'text-emerald-400';
+            } else {
+                netEl.textContent = '● Офлайн';
+                netEl.className = 'text-amber-400';
+            }
+        }
+
+        function triggerSync() {
+            if (state.isSyncing) return;
+            state.isSyncing = true;
+            render();
+            setTimeout(() => {
+                state.isSyncing = false;
+                state.isOnline = true;
+                state.pendingChangesCount = 0;
+                const now = new Date();
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                state.lastSyncTime = `Сегодня, ${hh}:${mm}`;
+                renderStatusHeader();
+                showToast('Данные успешно синхронизированы', '☁️');
+                render();
+            }, 900);
+        }
+
+        function exportTimesheetCSV() {
+            const header = ['Сотрудник', 'Должность', ...Array.from({ length: TOTAL_DAYS_DEC }, (_, i) => i + 1), 'Часы', 'Смены', 'К выплате'];
+            const rows = state.employees.map(emp => {
+                const stats = getEmployeeMonthStats(emp.id);
+                const dayCells = Array.from({ length: TOTAL_DAYS_DEC }, (_, i) => {
+                    const log = state.logs[`${emp.id}_${i + 1}`];
+                    if (!log) return '';
+                    if (log.split) return Object.values(log.split).join('/');
+                    if (log.status === 'Я') return log.overtime > 0 ? `${log.hours}+${log.overtime}` : `${log.hours}`;
+                    return log.status;
+                });
+                return [
+                    `"${emp.fullName}"`,
+                    `"${emp.role}"`,
+                    ...dayCells,
+                    stats.totalHours + stats.totalOvertime,
+                    stats.totalShifts.toFixed(1),
+                    Math.round(stats.netPay)
+                ].join(';');
+            });
+            const csvContent = '\uFEFF' + [header.join(';'), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'tabel_dekabr_2026.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Табель выгружен в CSV (Excel)', '⤓');
+        }
+
+        function getLog(empId, day) {
+            const key = `${empId}_${day}`;
+            if (!state.logs[key]) {
+                state.logs[key] = { status: 'Я', hours: 0, overtime: 0, siteId: state.selectedSiteId, split: null, comment: '', source: 'MANUAL' };
+            }
+            return state.logs[key];
+        }
+
+        // ============================================================
+        // 2B. ПАРСЕР ГОЛОСОВЫХ КОМАНД И WEB SPEECH API FALLBACK
+        // ============================================================
+
+        const VOICE_PRESETS = [
+            'Иванов 8, Петров 10, Сидоров больничный',
+            'Смирнов простой дождь 4 часа',
+            'Козлов 4 север, 4 юг',
+            'Всем бригаде по 8 часов'
+        ];
+
+        function normalizeRu(str) {
+            return (str || '')
+                .toLowerCase()
+                .replace(/ё/g, 'е')
+                .replace(/[^a-zа-я0-9\s,+/-]/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function matchEmployeeInText(clause) {
+            const norm = normalizeRu(clause);
+            const matches = state.employees.filter(emp => {
+                const surname = normalizeRu(emp.name.split(' ')[0]);
+                const fullSurname = normalizeRu(emp.fullName.split(' ')[0]);
+                return norm.includes(surname) || norm.includes(fullSurname);
+            });
+            if (matches.length === 1) {
+                return { empId: matches[0].id, confidence: 'high', ambiguity: false };
+            }
+            if (matches.length > 1) {
+                return { empId: matches[0].id, confidence: 'review', ambiguity: true };
+            }
+            return { empId: null, confidence: 'review', ambiguity: false };
+        }
+
+        function parseVoiceCommand(rawText) {
+            const text = (rawText || '').trim();
+            if (!text) return [];
+            const normAll = normalizeRu(text);
+
+            // Команда «всем бригаде по N часов»
+            const allMatch = normAll.match(/(всем|бригаде|всех)[^\d]*(\d{1,2})\s*(ч|час|часа|часов)?/);
+            if (allMatch) {
+                const hrs = Math.min(16, Math.max(1, parseInt(allMatch[2], 10) || 8));
+                return state.employees.map((emp, idx) => ({
+                    id: `vd-${Date.now()}-${idx}`,
+                    empId: emp.id,
+                    rawClause: text,
+                    status: 'Я',
+                    hours: hrs,
+                    overtime: 0,
+                    split: null,
+                    comment: '',
+                    confidence: 'high',
+                    reason: 'Команда на всю бригаду',
+                    included: true
+                }));
+            }
+
+            // Разбиваем по запятым, точке с запятой или союзу «и» перед фамилией
+            const clauses = text
+                .split(/[,;]+|\s+\bи\b(?=\s+[А-ЯЁA-Z][а-яёa-z]+\s+\d)/)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            return clauses.map((clause, idx) => {
+                const norm = normalizeRu(clause);
+                const empMatch = matchEmployeeInText(clause);
+
+                let status = 'Я';
+                let hours = 8;
+                let overtime = 0;
+                let split = null;
+                let comment = '';
+                let confidence = empMatch.confidence;
+                let reason = empMatch.empId ? 'Сопоставлено по фамилии' : 'Сотрудник не распознан';
+
+                // Разделение дня между двумя объектами: «4 север, 4 юг» или «4/4»
+                const splitMatch = clause.match(/(\d+(?:[.,]\d+)?)\s*(север|северный|жк)?\s*(?:\/|,|и|\s+)\s*(\d+(?:[.,]\d+)?)\s*(юг|склад|школа|фасад)?/i);
+                const hasSplitKeywords = /север|юг|школа|склад|фасад/.test(norm) && (norm.match(/\d+/g) || []).length >= 2;
+                if (splitMatch && hasSplitKeywords) {
+                    const h1 = parseFloat(splitMatch[1].replace(',', '.')) || 4;
+                    const h2 = parseFloat(splitMatch[3].replace(',', '.')) || 4;
+                    split = { 'site-1': h1, 'site-2': h2 };
+                    hours = h1 + h2;
+                    status = 'Я';
+                    confidence = empMatch.empId ? 'high' : 'review';
+                    reason = `Разделение: ${h1}ч / ${h2}ч`;
+                } else if (/больнич|болеет|\bб\b/.test(norm)) {
+                    status = 'Б';
+                    hours = 0;
+                    comment = 'Больничный (голос)';
+                    reason = 'Распознан больничный';
+                } else if (/простой|\bпр\b/.test(norm)) {
+                    status = 'ПР';
+                    const hMatch = norm.match(/(\d{1,2})\s*(ч|час|часа|часов)?/);
+                    hours = hMatch ? parseInt(hMatch[1], 10) : 4;
+                    comment = clause.replace(/[^\s]+/, '').trim() || 'Простой (голос)';
+                    confidence = empMatch.empId ? 'review' : 'review';
+                    reason = 'Простой — проверьте причину';
+                } else if (/выходн|\bв\b/.test(norm)) {
+                    status = 'В';
+                    hours = 0;
+                    reason = 'Выходной';
+                } else {
+                    const nums = (norm.match(/\b(\d{1,2})\b/g) || []).map(Number);
+                    if (nums.length > 0) {
+                        hours = nums[0];
+                        if (hours > 8) {
+                            overtime = hours - 8;
+                            hours = 8;
+                            confidence = 'review';
+                            reason = `Смена 8ч + переработка ${overtime}ч`;
+                        }
+                    } else {
+                        confidence = 'review';
+                        reason = 'Не указаны часы';
+                    }
+                    const otMatch = norm.match(/\+\s*(\d{1,2})\s*(ч|час|часа|часов)?/);
+                    if (otMatch) {
+                        overtime = parseInt(otMatch[1], 10);
+                        confidence = 'review';
+                    }
+                }
+
+                if (empMatch.ambiguity) {
+                    reason = 'Найдено несколько совпадений';
+                }
+
+                return {
+                    id: `vd-${Date.now()}-${idx}`,
+                    empId: empMatch.empId,
+                    rawClause: clause,
+                    status,
+                    hours,
+                    overtime,
+                    split,
+                    comment,
+                    confidence,
+                    reason,
+                    included: Boolean(empMatch.empId)
+                };
+            });
+        }
+
+        let _speechRecognition = null;
+        let _simRecordTimer = null;
+
+        function startVoiceRecording() {
+            if (state.periodLocked) {
+                showToast('Период заблокирован — голосовой ввод недоступен', '🔒');
+                return;
+            }
+            state.voiceState.isRecording = true;
+            state.voiceState.error = '';
+            state.voiceState.source = 'simulated';
+
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (SpeechRec) {
+                try {
+                    _speechRecognition = new SpeechRec();
+                    _speechRecognition.lang = 'ru-RU';
+                    _speechRecognition.interimResults = true;
+                    _speechRecognition.maxAlternatives = 1;
+                    state.voiceState.source = 'webspeech';
+
+                    _speechRecognition.onresult = (event) => {
+                        let text = '';
+                        for (let i = 0; i < event.results.length; i++) {
+                            text += event.results[i][0].transcript;
+                        }
+                        state.voiceState.transcript = text;
+                        const input = document.getElementById('voice-transcript-input');
+                        if (input) input.value = text;
+                    };
+
+                    _speechRecognition.onerror = () => {
+                        state.voiceState.error = 'Микрофон недоступен — используйте пресеты или ввод текста';
+                        stopVoiceRecording(false);
+                    };
+
+                    _speechRecognition.onend = () => {
+                        if (state.voiceState.isRecording) {
+                            stopVoiceRecording(true);
+                        }
+                    };
+
+                    _speechRecognition.start();
+                    renderVoiceModalContent();
+                    return;
+                } catch (_) {
+                    // Откат к симуляции записи
+                }
+            }
+
+            // Симуляция записи на случай отсутствия Web Speech API
+            _simRecordTimer = setTimeout(() => {
+                if (!state.voiceState.isRecording) return;
+                const sample = state.voiceState.transcript || VOICE_PRESETS[0];
+                state.voiceState.transcript = sample;
+                stopVoiceRecording(true);
+            }, 1800);
+
+            renderVoiceModalContent();
+        }
+
+        function stopVoiceRecording(shouldParse = true) {
+            clearTimeout(_simRecordTimer);
+            state.voiceState.isRecording = false;
+            if (_speechRecognition) {
+                try { _speechRecognition.stop(); } catch (_) {}
+                _speechRecognition = null;
+            }
+            if (shouldParse && state.voiceState.transcript) {
+                state.voiceState.drafts = parseVoiceCommand(state.voiceState.transcript);
+            }
+            renderVoiceModalContent();
+        }
+
+        function openVoiceModal(presetText = '') {
+            if (presetText) {
+                state.voiceState.transcript = presetText;
+                state.voiceState.drafts = parseVoiceCommand(presetText);
+            } else if (!state.voiceState.transcript && state.voiceState.drafts.length === 0) {
+                state.voiceState.transcript = VOICE_PRESETS[0];
+                state.voiceState.drafts = parseVoiceCommand(VOICE_PRESETS[0]);
+            }
+            state.voiceState.error = '';
+            renderVoiceModalContent();
+        }
+
+        function applyVoicePreset(text) {
+            state.voiceState.transcript = text;
+            state.voiceState.drafts = parseVoiceCommand(text);
+            renderVoiceModalContent();
+        }
+
+        function reparseVoiceDrafts() {
+            const el = document.getElementById('voice-transcript-input');
+            const text = el ? el.value : state.voiceState.transcript;
+            state.voiceState.transcript = text;
+            state.voiceState.drafts = parseVoiceCommand(text);
+            renderVoiceModalContent();
+        }
+
+        function toggleVoiceDraftInclude(draftId) {
+            const d = state.voiceState.drafts.find(x => x.id === draftId);
+            if (d) d.included = !d.included;
+            renderVoiceModalContent();
+        }
+
+        function updateVoiceDraftEmp(draftId, empId) {
+            const d = state.voiceState.drafts.find(x => x.id === draftId);
+            if (!d) return;
+            d.empId = empId || null;
+            d.included = Boolean(d.empId);
+            d.confidence = d.empId ? 'high' : 'review';
+            d.reason = d.empId ? 'Выбрано вручную' : 'Сотрудник не выбран';
+            renderVoiceModalContent();
+        }
+
+        function applyVoiceDrafts() {
+            if (state.periodLocked) {
+                showToast('Период заблокирован — применение отменено', '🔒');
+                return;
+            }
+            const day = state.selectedDay;
+            const toApply = state.voiceState.drafts.filter(d => d.included && d.empId);
+            if (toApply.length === 0) {
+                showToast('Выберите хотя бы один черновик с сотрудником', '⚠️');
+                return;
+            }
+
+            toApply.forEach(d => {
+                const log = getLog(d.empId, day);
+                log.status = d.status;
+                log.hours = d.hours;
+                log.overtime = d.overtime || 0;
+                log.split = d.split || null;
+                log.siteId = state.selectedSiteId;
+                log.source = 'VOICE';
+                if (d.comment) log.comment = d.comment;
+                state.pendingChangesCount++;
+            });
+
+            state.voiceState.lastTranscript = state.voiceState.transcript;
+            state.voiceState.drafts = [];
+            closeModal();
+            showToast(`Применено записей голосом: ${toApply.length}`, '🎙️');
+            render();
+        }
+
+        function renderVoiceModalContent() {
+            const vs = state.voiceState;
+            const drafts = vs.drafts || [];
+            const readyCount = drafts.filter(d => d.included && d.empId).length;
+            const reviewCount = drafts.filter(d => d.confidence === 'review' || !d.empId).length;
+
+            const waveformBars = Array.from({ length: 16 }, (_, i) => {
+                const delay = (i * 0.06).toFixed(2);
+                const h = vs.isRecording ? 'h-7' : 'h-2';
+                return `<span class="w-1 ${h} rounded-full ${vs.isRecording ? 'bg-rose-500 wave-bar' : 'bg-slate-300'}" style="animation-delay:${delay}s"></span>`;
+            }).join('');
+
+            showModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-extrabold text-slate-900 text-base flex items-center gap-2">
+                                <span>🎙️ Голосовой ввод смены</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                                    ${vs.source === 'webspeech' ? 'Web Speech' : 'Офлайн-симуляция'}
+                                </span>
+                            </h3>
+                            <p class="text-xs text-slate-500">Черновик с проверкой перед записью в табель</p>
+                        </div>
+                        <button onclick="stopVoiceRecording(false); closeModal();" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+                    </div>
+
+                    ${state.periodLocked ? `
+                        <div class="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold px-3 py-2.5 rounded-xl">
+                            🔒 Период заблокирован. Разблокируйте декабрь в разделе «Ещё», чтобы применить голосовые отметки.
+                        </div>
+                    ` : ''}
+
+                    ${vs.error ? `
+                        <div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium px-3 py-2 rounded-xl">
+                            ⚠️ ${vs.error}
+                        </div>
+                    ` : ''}
+
+                    <!-- Push-to-talk блок и волна -->
+                    <div class="bg-slate-900 text-white rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                        <button
+                            onmousedown="startVoiceRecording()"
+                            onmouseup="stopVoiceRecording(true)"
+                            ontouchstart="event.preventDefault(); startVoiceRecording();"
+                            ontouchend="event.preventDefault(); stopVoiceRecording(true);"
+                            onclick="if(!('ontouchstart' in window)) { vs.isRecording ? stopVoiceRecording(true) : startVoiceRecording(); }"
+                            ${state.periodLocked ? 'disabled' : ''}
+                            class="px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition active:scale-95 disabled:opacity-50 ${vs.isRecording ? 'bg-rose-600 text-white ring-4 ring-rose-500/30' : 'bg-blue-600 hover:bg-blue-500 text-white'}">
+                            <span>${vs.isRecording ? '⏹ Отпустите' : '🎤 Удерживайте'}</span>
+                        </button>
+                        <div class="flex items-center justify-center gap-1 h-8 flex-1 px-2">
+                            ${waveformBars}
+                        </div>
+                    </div>
+
+                    <!-- Пресеты фраз для быстрого теста -->
+                    <div class="space-y-1.5">
+                        <div class="text-[11px] font-bold text-slate-500">Быстрые фразы для проверки:</div>
+                        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                            ${VOICE_PRESETS.map(p => `
+                                <button onclick="applyVoicePreset('${p.replace(/'/g, "\\'")}')" class="shrink-0 text-[11px] font-semibold bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 border border-slate-200 px-2.5 py-1.5 rounded-xl transition">
+                                    ${p}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Редактируемый текст команды -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-bold text-slate-600">Распознанная фраза</label>
+                            <button onclick="reparseVoiceDrafts()" class="text-xs font-bold text-blue-600 hover:text-blue-700">
+                                ↻ Переразобрать
+                            </button>
+                        </div>
+                        <textarea id="voice-transcript-input" rows="2" oninput="state.voiceState.transcript = this.value;" class="w-full border border-slate-200 rounded-xl p-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">${vs.transcript || ''}</textarea>
+                    </div>
+
+                    <!-- Карточки черновиков -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-slate-700">Черновики (${drafts.length})</span>
+                            <span class="text-slate-500">К применению: <b class="text-emerald-700">${readyCount}</b> · Проверить: <b class="text-amber-700">${reviewCount}</b></span>
+                        </div>
+                        <div class="space-y-2 max-h-56 overflow-y-auto thin-scroll pr-0.5">
+                            ${drafts.length === 0 ? `
+                                <div class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl">Нажмите пресет или удерживайте кнопку записи</div>
+                            ` : drafts.map(d => {
+                                const isReview = d.confidence === 'review' || !d.empId;
+                                return `
+                                    <div class="p-3 rounded-xl border ${isReview ? 'bg-amber-50/70 border-amber-300' : 'bg-white border-slate-200'} space-y-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <label class="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                                                <input type="checkbox" ${d.included ? 'checked' : ''} onchange="toggleVoiceDraftInclude('${d.id}')" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                                <select onchange="updateVoiceDraftEmp('${d.id}', this.value)" class="text-xs font-bold text-slate-900 bg-slate-100 rounded-lg px-2 py-1 border border-slate-200 truncate flex-1">
+                                                    <option value="">— Выберите сотрудника —</option>
+                                                    ${state.employees.map(e => `<option value="${e.id}" ${e.id === d.empId ? 'selected' : ''}>${e.name} (${e.role})</option>`).join('')}
+                                                </select>
+                                            </label>
+                                            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${isReview ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
+                                                ${isReview ? 'проверить' : 'высокая'}
+                                            </span>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                            <span class="font-extrabold px-2 py-0.5 rounded-md ${STATUS_META[d.status]?.badge || 'bg-slate-100 text-slate-700'}">${d.status}</span>
+                                            ${d.split
+                                                ? `<span class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">4ч / 4ч (2 объекта)</span>`
+                                                : `<span class="font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">${d.hours}ч${d.overtime ? ` + ${d.overtime}ч` : ''}</span>`
+                                            }
+                                            <span class="text-slate-500 truncate">${d.reason}</span>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <button onclick="applyVoiceDrafts()" ${state.periodLocked || readyCount === 0 ? 'disabled' : ''} class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-sm py-3 rounded-xl shadow-sm active:scale-[0.98] transition">
+                        ✓ Применить к смене (${readyCount})
+                    </button>
+                </div>
+            `);
+        }
+
+        // ============================================================
+        // 3. РЕНДЕР НИЖНЕЙ НАВИГАЦИИ
+        // ============================================================
+
+        function renderBottomNav() {
+            const tabs = [
+                { id: 'sites',     label: 'Объекты', icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>` },
+                { id: 'shift',     label: 'Смена',   icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>` },
+                { id: 'timesheet', label: 'Табель',  icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>` },
+                { id: 'people',    label: 'Люди',    icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>` },
+                { id: 'more',      label: 'Ещё',     icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>` }
+            ];
+
+            document.getElementById('bottom-nav').innerHTML = tabs.map(t => {
+                const active = state.activeTab === t.id;
+                return `
+                    <button onclick="switchTab('${t.id}')" class="flex flex-col items-center gap-1 flex-1 py-1 active:scale-95 transition">
+                        <div class="px-4 py-1 rounded-full transition-colors ${active ? 'bg-blue-100 text-blue-700' : 'text-slate-500'}">
+                            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">${t.icon}</svg>
+                        </div>
+                        <span class="text-[11px] font-semibold ${active ? 'text-blue-700' : 'text-slate-500'}">${t.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function switchTab(tab) {
+            state.activeTab = tab;
+            if (tab !== 'people') state.selectedEmployeeId = null;
+            render();
+        }
+
+        // ============================================================
+        // 4. ЭКРАН 1: «ОБЪЕКТЫ»
+        // ============================================================
+
+        function renderSites() {
+            return `
+                <div class="p-4 space-y-4 animate-fade-in">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Объекты</h1>
+                            <p class="text-xs text-slate-500 mt-0.5">Активные площадки · Декабрь 2026</p>
+                        </div>
+                        <div class="bg-blue-50 text-blue-700 text-xs font-bold px-3 py-1.5 rounded-full">
+                            ${state.sites.length} объекта
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        ${state.sites.map(site => `
+                            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 rounded-xl ${site.color} text-white font-extrabold text-xs flex items-center justify-center shrink-0">
+                                            ${site.shortCode}
+                                        </div>
+                                        <div>
+                                            <h2 class="font-bold text-slate-900 text-[15px] leading-tight">${site.name}</h2>
+                                            <p class="text-xs text-slate-500 mt-0.5">📍 ${site.address}</p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${site.status === 'В работе' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                                        ${site.status}
+                                    </span>
+                                </div>
+
+                                <div class="flex items-center gap-4 text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2">
+                                    <span>👷 <b>${site.workersCount}</b> чел.</span>
+                                    <span>•</span>
+                                    <span>Бригады: <b>${site.crews.join(', ')}</b></span>
+                                </div>
+
+                                <button onclick="openShiftForSite('${site.id}')" class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white font-semibold text-sm py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                                    <span>Закрыть смену</span>
+                                    <span>→</span>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openShiftForSite(siteId) {
+            state.selectedSiteId = siteId;
+            state.activeTab = 'shift';
+            render();
+        }
+
+        // ============================================================
+        // 5. ЭКРАН 2: «СМЕНА» (ГЛАВНЫЙ ЭКРАН ПРОРАБА)
+        // ============================================================
+
+        function renderShift() {
+            const site = getSiteById(state.selectedSiteId);
+            const day = state.selectedDay;
+
+            // Считаем сводку
+            let markedCount = 0;
+            let totalHours = 0;
+            let totalOvertime = 0;
+            state.employees.forEach(emp => {
+                const log = getLog(emp.id, day);
+                if (log.hours > 0 || (log.status && log.status !== 'Я')) markedCount++;
+                if (log.status === 'Я' || log.status === 'ПР') {
+                    totalHours += (log.hours || 0);
+                    totalOvertime += (log.overtime || 0);
+                }
+            });
+
+            return `
+                <div class="animate-fade-in">
+                    <!-- Верхняя контрастная шапка Material 3 -->
+                    <div class="bg-slate-900 text-white px-4 pt-3 pb-4 rounded-b-3xl shadow-md">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <div class="flex-1 min-w-0">
+                                <select onchange="changeShiftSite(this.value)" class="bg-slate-800 text-white font-bold text-sm rounded-xl px-3 py-1.5 border border-slate-700 w-full truncate focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    ${state.sites.map(s => `<option value="${s.id}" ${s.id === state.selectedSiteId ? 'selected' : ''}>${s.name}</option>`).join('')}
+                                </select>
+                            </div>
+                            <button onclick="triggerSync()" class="shrink-0 text-[11px] font-bold px-2.5 py-1.5 rounded-full flex items-center gap-1.5 transition active:scale-95 ${state.isOnline ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">
+                                <span class="w-2 h-2 rounded-full ${state.isSyncing ? 'bg-sky-400 animate-ping' : state.isOnline ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+                                ${state.isSyncing ? 'Синхр...' : state.isOnline ? 'Онлайн' : 'Офлайн'}
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs text-slate-300">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-slate-800 px-2.5 py-1 rounded-lg font-medium">📅 ${day} дек 2026</span>
+                                <span class="bg-slate-800 px-2.5 py-1 rounded-lg font-medium">👷 ${state.selectedCrew}</span>
+                            </div>
+                            ${state.periodLocked ? `<span class="text-rose-300 font-bold">🔒 Закрыт</span>` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Сводная полоса и быстрые кнопки -->
+                    <div class="px-4 -mt-3 mb-3">
+                        <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm space-y-2.5">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-600 font-medium">Отмечено: <b class="text-slate-900">${markedCount} / ${state.employees.length} чел.</b></span>
+                                <span class="text-slate-600 font-medium">Итого: <b class="text-blue-700 text-base">${totalHours + totalOvertime} ч.</b></span>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="markAllShift(8)" ${state.periodLocked ? 'disabled' : ''} class="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold py-2.5 rounded-xl active:scale-[0.98] transition">
+                                    ✓ Отметить всех: 8ч
+                                </button>
+                                <button onclick="openVoiceModal()" ${state.periodLocked ? 'disabled' : ''} class="px-3.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold py-2.5 rounded-xl active:scale-[0.98] transition flex items-center gap-1.5 shadow-sm" title="Голосовой ввод">
+                                    <span>🎤</span>
+                                    <span>Голос</span>
+                                </button>
+                                <button onclick="resetAllShift()" ${state.periodLocked ? 'disabled' : ''} class="px-3 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-700 text-xs font-bold py-2.5 rounded-xl active:scale-[0.98] transition">
+                                    Сбросить
+                                </button>
+                            </div>
+                            ${(state.voiceState.drafts.length > 0 || state.voiceState.lastTranscript) ? `
+                                <div onclick="openVoiceModal()" class="flex items-center justify-between gap-2 text-[11px] bg-blue-50/80 border border-blue-200 text-blue-900 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-blue-100/70 transition">
+                                    <span class="truncate">
+                                        🎙️ ${state.voiceState.drafts.length > 0
+                                            ? `Черновиков голоса: <b>${state.voiceState.drafts.length}</b> (проверить: <b>${state.voiceState.drafts.filter(d => d.confidence === 'review' || !d.empId).length}</b>)`
+                                            : `Последняя фраза: «${state.voiceState.lastTranscript}»`}
+                                    </span>
+                                    <span class="font-bold shrink-0 text-blue-700">Открыть →</span>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Список сотрудников -->
+                    <div class="px-4 space-y-3 pb-4">
+                        ${state.employees.map(emp => {
+                            const log = getLog(emp.id, day);
+                            const meta = STATUS_META[log.status] || STATUS_META['Я'];
+                            const canHaveHours = (log.status === 'Я' || log.status === 'ПР');
+                            return `
+                                <div class="bg-white rounded-2xl p-3.5 border ${emp.permitWarning ? 'border-amber-300' : 'border-slate-200'} shadow-sm space-y-2.5">
+                                    <!-- Верхняя строка: Имя + Должность + Комментарий -->
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-bold text-slate-900 text-[15px]">${emp.name}</span>
+                                                <span class="text-[11px] font-medium text-slate-500">(${emp.role})</span>
+                                                ${log.source === 'VOICE' ? `<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200">ГОЛОС</span>` : ''}
+                                            </div>
+                                            ${emp.permitWarning ? `<div class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 inline-block px-2 py-0.5 rounded-md mt-1">${emp.permitWarning}</div>` : ''}
+                                            ${log.comment ? `<div class="text-[11px] text-slate-600 mt-1 flex items-center gap-1">💬 <span>${log.comment}</span></div>` : ''}
+                                        </div>
+                                        <button onclick="openCommentModal('${emp.id}', ${day})" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs shrink-0 active:scale-95 transition" title="Комментарий">
+                                            💬
+                                        </button>
+                                    </div>
+
+                                    <!-- Переключатели статуса (Я, Н, В, Б, О, ПР) -->
+                                    <div class="grid grid-cols-6 gap-1">
+                                        ${Object.keys(STATUS_META).map(code => {
+                                            const active = log.status === code;
+                                            const m = STATUS_META[code];
+                                            return `
+                                                <button onclick="setEmpStatus('${emp.id}', ${day}, '${code}')" ${state.periodLocked ? 'disabled' : ''}
+                                                    class="py-1.5 rounded-lg text-xs font-extrabold transition active:scale-95 border ${active ? `${m.bg} text-white border-transparent shadow-sm` : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">
+                                                    ${code}
+                                                </button>
+                                            `;
+                                        }).join('')}
+                                    </div>
+
+                                    <!-- Счетчик часов и переработки -->
+                                    ${canHaveHours ? `
+                                        <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                                            <div class="flex items-center gap-1">
+                                                <span class="text-[10px] font-bold text-slate-400 uppercase mr-1">Часы</span>
+                                                ${HOUR_OPTIONS.map(h => `
+                                                    <button onclick="setEmpHours('${emp.id}', ${day}, ${h})" ${state.periodLocked ? 'disabled' : ''}
+                                                        class="w-7 h-7 rounded-lg text-xs font-bold transition active:scale-95 ${log.hours === h ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                                                        ${h}
+                                                    </button>
+                                                `).join('')}
+                                            </div>
+                                            <div class="flex items-center gap-1">
+                                                ${[1, 2].map(ot => `
+                                                    <button onclick="toggleOvertime('${emp.id}', ${day}, ${ot})" ${state.periodLocked ? 'disabled' : ''}
+                                                        class="px-2 h-7 rounded-lg text-[11px] font-bold transition active:scale-95 border ${log.overtime === ot ? 'bg-blue-600 text-white border-blue-600' : 'bg-blue-50 text-blue-700 border-blue-200'}">
+                                                        +${ot}ч
+                                                    </button>
+                                                `).join('')}
+                                            </div>
+                                        </div>
+                                    ` : `
+                                        <div class="text-xs font-medium ${meta.text} ${meta.lightBg} px-3 py-1.5 rounded-lg border ${meta.border}">
+                                            Статус: ${meta.label} (часы не начисляются)
+                                        </div>
+                                    `}
+                                </div>
+                            `;
+                        }).join('')}
+
+                        <!-- Кнопка сохранения смены локально -->
+                        <button onclick="saveShiftLocally()" ${state.periodLocked ? 'disabled' : ''} class="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-sm py-3.5 rounded-2xl shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2 mt-2">
+                            <span>💾</span>
+                            <span>Сохранить смену (локально)</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function changeShiftSite(siteId) {
+            state.selectedSiteId = siteId;
+            render();
+        }
+
+        function setEmpStatus(empId, day, code) {
+            if (state.periodLocked) return;
+            const log = getLog(empId, day);
+            log.status = code;
+            log.source = 'MANUAL';
+            if (code === 'Я' && log.hours === 0) log.hours = 8;
+            if (code === 'ПР' && log.hours === 0) log.hours = 4;
+            if (code !== 'Я' && code !== 'ПР') {
+                log.hours = 0;
+                log.overtime = 0;
+            }
+            state.pendingChangesCount++;
+            render();
+        }
+
+        function setEmpHours(empId, day, hours) {
+            if (state.periodLocked) return;
+            const log = getLog(empId, day);
+            log.hours = hours;
+            log.split = null;
+            log.source = 'MANUAL';
+            state.pendingChangesCount++;
+            render();
+        }
+
+        function setEmpHours(empId, day, hours) {
+            if (state.periodLocked) return;
+            const log = getLog(empId, day);
+            log.hours = hours;
+            log.split = null;
+            state.pendingChangesCount++;
+            render();
+        }
+
+        function toggleOvertime(empId, day, ot) {
+            if (state.periodLocked) return;
+            const log = getLog(empId, day);
+            log.overtime = log.overtime === ot ? 0 : ot;
+            state.pendingChangesCount++;
+            render();
+        }
+
+        function markAllShift(hours) {
+            if (state.periodLocked) return;
+            state.employees.forEach(emp => {
+                const log = getLog(emp.id, state.selectedDay);
+                log.status = 'Я';
+                log.hours = hours;
+            });
+            state.pendingChangesCount += state.employees.length;
+            showToast(`Все сотрудники отмечены: ${hours}ч`, '✓');
+            render();
+        }
+
+        function resetAllShift() {
+            if (state.periodLocked) return;
+            state.employees.forEach(emp => {
+                const log = getLog(emp.id, state.selectedDay);
+                log.status = 'Я';
+                log.hours = 0;
+                log.overtime = 0;
+            });
+            state.pendingChangesCount++;
+            showToast('Отметки за смену сброшены', '↺');
+            render();
+        }
+
+        function saveShiftLocally() {
+            state.isOnline = false;
+            renderStatusHeader();
+            showToast('Смена сохранена в локальной БД (офлайн)', '💾');
+        }
+
+        // ============================================================
+        // 6. ЭКРАН 3: «ТАБЕЛЬ» (ШАХМАТКА ЗА МЕСЯЦ)
+        // ============================================================
+
+        function renderTimesheet() {
+            const filter = state.timesheetSiteFilter;
+            const days = Array.from({ length: TOTAL_DAYS_DEC }, (_, i) => i + 1);
+            const weekendDays = new Set([5, 6, 12, 13, 19, 20, 26, 27]);
+
+            return `
+                <div class="animate-fade-in flex flex-col h-full">
+                    <div class="p-4 pb-2 space-y-3 bg-white border-b border-slate-200">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h1 class="text-xl font-extrabold text-slate-900">Табель · Декабрь 2026</h1>
+                                <p class="text-[11px] text-slate-500">Нажмите на ячейку для редактирования дня</p>
+                            </div>
+                            <button onclick="exportTimesheetCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm active:scale-95 transition flex items-center gap-1">
+                                <span>XLSX ⤓</span>
+                            </button>
+                        </div>
+
+                        <!-- Фильтр по объекту -->
+                        <select onchange="state.timesheetSiteFilter=this.value; render();" class="w-full bg-slate-100 border border-slate-200 text-slate-800 text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="all" ${filter === 'all' ? 'selected' : ''}>Все объекты (${state.sites.length})</option>
+                            ${state.sites.map(s => `<option value="${s.id}" ${filter === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <!-- Таблица-шахматка с фиксированным левым столбцом -->
+                    <div class="overflow-x-auto thin-scroll bg-white flex-1">
+                        <table class="border-collapse w-max text-xs">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                    <th class="sticky left-0 z-20 bg-slate-100 text-left font-bold px-3 py-2.5 w-[124px] min-w-[124px] sticky-col-shadow">
+                                        Сотрудник
+                                    </th>
+                                    ${days.map(d => `
+                                        <th class="w-9 min-w-[36px] text-center font-bold py-2 ${d === 23 ? 'bg-blue-100 text-blue-800' : weekendDays.has(d) ? 'bg-slate-200/70 text-slate-500' : ''}">
+                                            ${d}
+                                        </th>
+                                    `).join('')}
+                                    <th class="px-2.5 py-2 text-right font-bold bg-slate-100 border-l border-slate-200">Часы</th>
+                                    <th class="px-2.5 py-2 text-right font-bold bg-slate-100">Смен</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${state.employees.map(emp => {
+                                    const stats = getEmployeeMonthStats(emp.id);
+                                    return `
+                                        <tr class="hover:bg-slate-50/80">
+                                            <td class="sticky left-0 z-10 bg-white px-3 py-2 sticky-col-shadow cursor-pointer" onclick="openEmployeeCard('${emp.id}')">
+                                                <div class="font-bold text-slate-900 leading-tight truncate w-[100px]">${emp.name}</div>
+                                                <div class="text-[10px] text-slate-500 truncate w-[100px]">${emp.role}</div>
+                                            </td>
+                                            ${days.map(d => {
+                                                const log = state.logs[`${emp.id}_${d}`];
+                                                if (!log) {
+                                                    return `<td onclick="openCellEditModal('${emp.id}', ${d})" class="text-center text-slate-300 cursor-pointer hover:bg-blue-50 h-10 border-l border-slate-50">·</td>`;
+                                                }
+
+                                                // Фильтр по объекту
+                                                if (filter !== 'all' && !log.split && log.siteId !== filter && log.status === 'Я') {
+                                                    return `<td onclick="openCellEditModal('${emp.id}', ${d})" class="text-center text-slate-300 cursor-pointer hover:bg-blue-50 h-10 border-l border-slate-50">—</td>`;
+                                                }
+
+                                                let cellText = '';
+                                                let cellClass = 'text-slate-600';
+                                                if (log.split) {
+                                                    cellText = Object.values(log.split).join('/');
+                                                    cellClass = 'bg-indigo-100 text-indigo-800 font-extrabold text-[10px]';
+                                                } else if (log.status === 'Я') {
+                                                    cellText = log.hours > 0 ? (log.overtime > 0 ? `${log.hours}+${log.overtime}` : `${log.hours}`) : '·';
+                                                    cellClass = log.hours > 0 ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-300';
+                                                } else if (log.status === 'Б') {
+                                                    cellText = 'Б';
+                                                    cellClass = 'bg-blue-100 text-blue-800 font-extrabold';
+                                                } else if (log.status === 'ПР') {
+                                                    cellText = 'ПР';
+                                                    cellClass = 'bg-amber-100 text-amber-800 font-extrabold text-[10px]';
+                                                } else if (log.status === 'В') {
+                                                    cellText = 'В';
+                                                    cellClass = 'bg-slate-100 text-slate-400 font-medium';
+                                                } else if (log.status === 'О') {
+                                                    cellText = 'О';
+                                                    cellClass = 'bg-violet-100 text-violet-800 font-bold';
+                                                } else {
+                                                    cellText = log.status;
+                                                    cellClass = 'bg-rose-100 text-rose-800 font-bold';
+                                                }
+
+                                                return `
+                                                    <td onclick="openCellEditModal('${emp.id}', ${d})" class="text-center cursor-pointer hover:ring-2 hover:ring-blue-400 h-10 border-l border-slate-100 ${d === 23 ? 'ring-1 ring-inset ring-blue-300' : ''} ${cellClass}">
+                                                        ${cellText}
+                                                    </td>
+                                                `;
+                                            }).join('')}
+                                            <td class="px-2.5 py-2 text-right font-extrabold text-slate-900 bg-slate-50 border-l border-slate-200">${stats.totalHours + stats.totalOvertime}</td>
+                                            <td class="px-2.5 py-2 text-right font-semibold text-slate-600 bg-slate-50">${stats.totalShifts.toFixed(1)}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Легенда -->
+                    <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-semibold text-slate-600">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-emerald-200"></span> Я (часы)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-indigo-200"></span> 4/4 (2 объекта)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-blue-200"></span> Б (больничный)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-amber-200"></span> ПР (простой)</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-slate-200"></span> В (выходной)</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ============================================================
+        // 7. ЭКРАН 4: «ЛЮДИ» И КАРТОЧКА СОТРУДНИКА
+        // ============================================================
+
+        function renderPeople() {
+            if (state.selectedEmployeeId) {
+                return renderEmployeeCard(state.selectedEmployeeId);
+            }
+
+            const q = state.peopleSearch.trim().toLowerCase();
+            const list = state.employees.filter(e =>
+                e.fullName.toLowerCase().includes(q) ||
+                e.role.toLowerCase().includes(q)
+            );
+
+            return `
+                <div class="p-4 space-y-4 animate-fade-in">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">Люди и бригады</h1>
+                        <p class="text-xs text-slate-500 mt-0.5">Бригада «Бетон-1» · ${state.employees.length} чел.</p>
+                    </div>
+
+                    <!-- Поиск -->
+                    <div class="relative">
+                        <input type="text" value="${state.peopleSearch}" oninput="state.peopleSearch=this.value; render();"
+                            placeholder="Поиск по ФИО или должности..."
+                            class="w-full bg-white border border-slate-200 rounded-2xl pl-9 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm">
+                        <span class="absolute left-3 top-2.5 text-slate-400">🔍</span>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        ${list.map(emp => {
+                            const stats = getEmployeeMonthStats(emp.id);
+                            return `
+                                <div onclick="openEmployeeCard('${emp.id}')" class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm flex items-center justify-between cursor-pointer hover:border-blue-300 active:scale-[0.99] transition">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-11 h-11 rounded-full bg-slate-900 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                                            ${emp.name.slice(0, 1)}
+                                        </div>
+                                        <div>
+                                            <div class="font-bold text-slate-900 text-[15px]">${emp.name}</div>
+                                            <div class="text-xs text-slate-500">${emp.role} · Разряд ${emp.grade}</div>
+                                            ${emp.permitWarning ? `<div class="text-[10px] font-bold text-amber-700 mt-0.5">${emp.permitWarning}</div>` : `<div class="text-[10px] font-semibold text-emerald-600 mt-0.5">● Допуск активен</div>`}
+                                        </div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-sm font-extrabold text-slate-900">${stats.totalHours + stats.totalOvertime} ч</div>
+                                        <div class="text-[11px] font-semibold text-blue-600">${formatMoney(stats.netPay)}</div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openEmployeeCard(empId) {
+            state.selectedEmployeeId = empId;
+            state.activeTab = 'people';
+            render();
+        }
+
+        function renderEmployeeCard(empId) {
+            const emp = state.employees.find(e => e.id === empId);
+            const stats = getEmployeeMonthStats(empId);
+
+            return `
+                <div class="animate-fade-in">
+                    <!-- Шапка карточки -->
+                    <div class="bg-slate-900 text-white px-4 pt-3 pb-5 rounded-b-3xl shadow-md">
+                        <button onclick="state.selectedEmployeeId=null; render();" class="text-xs font-semibold text-slate-300 hover:text-white flex items-center gap-1 mb-3">
+                            <span>← Назад к списку</span>
+                        </button>
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-full bg-blue-600 text-white font-extrabold text-lg flex items-center justify-center shrink-0">
+                                ${emp.name.slice(0, 1)}
+                            </div>
+                            <div>
+                                <h1 class="text-lg font-extrabold leading-tight">${emp.fullName}</h1>
+                                <p class="text-xs text-slate-300 mt-0.5">${emp.role} · Разряд ${emp.grade} · ${emp.hourlyRate} ₽/ч</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 space-y-4">
+                        <!-- Блок выработки -->
+                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <h2 class="font-bold text-slate-900 text-sm">Выработка · Декабрь 2026</h2>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${state.periodLocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                                    ${state.periodLocked ? 'Закрыт' : 'Открыт'}
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 pt-1">
+                                <div class="bg-slate-50 rounded-xl p-2.5 text-center">
+                                    <div class="text-xs text-slate-500">Часов</div>
+                                    <div class="text-base font-extrabold text-slate-900">${stats.totalHours}</div>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-2.5 text-center">
+                                    <div class="text-xs text-slate-500">Смен</div>
+                                    <div class="text-base font-extrabold text-slate-900">${stats.totalShifts.toFixed(1)}</div>
+                                </div>
+                                <div class="bg-blue-50 rounded-xl p-2.5 text-center">
+                                    <div class="text-xs text-blue-600">Перераб.</div>
+                                    <div class="text-base font-extrabold text-blue-700">${stats.totalOvertime} ч</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-sm">
+                                <span class="text-slate-600 font-medium">Начислено за часы</span>
+                                <span class="font-extrabold text-slate-900">${formatMoney(stats.grossPay)}</span>
+                            </div>
+                        </div>
+
+                        <!-- Блок авансов и удержаний (отдельно от часов!) -->
+                        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                            <h2 class="font-bold text-slate-900 text-sm">Авансы и удержания</h2>
+                            <div class="space-y-2">
+                                ${stats.empAdjustments.length === 0 ? `<div class="text-xs text-slate-400 text-center py-2">Операций за декабрь нет</div>` : stats.empAdjustments.map(a => `
+                                    <div class="flex items-center justify-between text-sm py-1.5 border-b border-slate-50 last:border-0">
+                                        <div>
+                                            <span class="font-semibold text-slate-800">${a.title}</span>
+                                            <span class="text-[11px] text-slate-400 ml-1.5">${a.date}</span>
+                                        </div>
+                                        <span class="font-bold ${a.amount < 0 ? 'text-rose-600' : 'text-emerald-600'}">
+                                            ${a.amount > 0 ? '+' : ''}${formatMoney(a.amount)}
+                                        </span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <button onclick="openAddAdjustmentModal('${emp.id}')" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs py-2.5 rounded-xl active:scale-[0.98] transition">
+                                + Добавить аванс / удержание
+                            </button>
+                        </div>
+
+                        <!-- Итог к выплате -->
+                        <div class="bg-blue-600 text-white rounded-2xl p-4 shadow-md flex items-center justify-between">
+                            <div>
+                                <div class="text-xs text-blue-100 font-medium">К выплате за декабрь</div>
+                                <div class="text-[11px] text-blue-200">с учётом авансов и премий</div>
+                            </div>
+                            <div class="text-2xl font-extrabold">${formatMoney(stats.netPay)}</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ============================================================
+        // 8. ЭКРАН 5: «ЕЩЁ» (СИНХРОНИЗАЦИЯ И ЗАКРЫТИЕ ПЕРИОДА)
+        // ============================================================
+
+        function renderMore() {
+            return `
+                <div class="p-4 space-y-4 animate-fade-in">
+                    <div>
+                        <h1 class="text-2xl font-extrabold text-slate-900">Ещё</h1>
+                        <p class="text-xs text-slate-500 mt-0.5">Синхронизация и настройки периода</p>
+                    </div>
+
+                    <!-- Синхронизация -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h2 class="font-bold text-slate-900 text-sm">Офлайн-очередь изменений</h2>
+                            <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full ${state.pendingChangesCount > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+                                ${state.pendingChangesCount} записей
+                            </span>
+                        </div>
+                        <div class="text-xs text-slate-600 space-y-1">
+                            <div>Статус: <b class="${state.isOnline ? 'text-emerald-600' : 'text-amber-600'}">${state.isOnline ? 'Онлайн (подключено)' : 'Офлайн (работа из локальной БД)'}</b></div>
+                            <div>Последняя синхронизация: <b>${state.lastSyncTime}</b></div>
+                        </div>
+                        <button onclick="triggerSync()" ${state.isSyncing ? 'disabled' : ''} class="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-sm py-2.5 rounded-xl active:scale-[0.98] transition flex items-center justify-center gap-2">
+                            <span>${state.isSyncing ? '↻ Синхронизация...' : '☁️ Синхронизировать сейчас'}</span>
+                        </button>
+                    </div>
+
+                    <!-- Закрытие периода -->
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+                        <div>
+                            <h2 class="font-bold text-slate-900 text-sm">Заблокировать декабрь</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Запретит правки табеля после сдачи в бухгалтерию</p>
+                        </div>
+                        <button onclick="togglePeriodLock()" class="w-12 h-7 rounded-full transition-colors p-1 shrink-0 ${state.periodLocked ? 'bg-rose-600' : 'bg-slate-300'}">
+                            <div class="w-5 h-5 bg-white rounded-full shadow transition-transform ${state.periodLocked ? 'translate-x-5' : 'translate-x-0'}"></div>
+                        </button>
+                    </div>
+
+                    <!-- Информация о прототипе -->
+                    <div class="bg-slate-100 rounded-2xl p-4 text-xs text-slate-600 space-y-1">
+                        <div class="font-bold text-slate-800">Табель Строй · MVP v1.0</div>
+                        <div>Интерактивный прототип для Android (Material 3). Все изменения работают в реальном времени и не требуют сети.</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function togglePeriodLock() {
+            state.periodLocked = !state.periodLocked;
+            showToast(state.periodLocked ? 'Декабрь заблокирован для правок' : 'Декабрь снова открыт', state.periodLocked ? '🔒' : '🔓');
+            render();
+        }
+
+        // ============================================================
+        // 9. МОДАЛЬНЫЕ ОКНА (РЕДАКТИРОВАНИЕ ЯЧЕЙКИ, КОММЕНТАРИЙ, АВАНС)
+        // ============================================================
+
+        function closeModal() {
+            const root = document.getElementById('modal-root');
+            root.classList.add('hidden');
+            root.innerHTML = '';
+        }
+
+        function showModal(innerHtml) {
+            const root = document.getElementById('modal-root');
+            root.classList.remove('hidden');
+            root.innerHTML = `
+                <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px] flex items-end justify-center animate-fade-in" onclick="if(event.target===this) closeModal()">
+                    <div class="bg-white w-full rounded-t-3xl p-5 shadow-2xl animate-slide-up max-h-[85%] overflow-y-auto">
+                        ${innerHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openCommentModal(empId, day) {
+            const emp = state.employees.find(e => e.id === empId);
+            const log = getLog(empId, day);
+            showModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-extrabold text-slate-900 text-base">Комментарий · ${day} дек</h3>
+                            <p class="text-xs text-slate-500">${emp.name} (${emp.role})</p>
+                        </div>
+                        <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+                    </div>
+                    <textarea id="comment-input" rows="3" placeholder="Например: простой из-за дождя, поздно вышел..." class="w-full border border-slate-200 rounded-2xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">${log.comment || ''}</textarea>
+                    <button onclick="saveComment('${empId}', ${day})" class="w-full bg-slate-900 text-white font-bold text-sm py-3 rounded-xl">Сохранить</button>
+                </div>
+            `);
+        }
+
+        function saveComment(empId, day) {
+            const val = document.getElementById('comment-input').value.trim();
+            getLog(empId, day).comment = val;
+            state.pendingChangesCount++;
+            closeModal();
+            showToast('Комментарий сохранён', '💬');
+            render();
+        }
+
+        function openCellEditModal(empId, day) {
+            const emp = state.employees.find(e => e.id === empId);
+            const log = getLog(empId, day);
+            showModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-extrabold text-slate-900 text-base">${emp.name} · ${day} декабря</h3>
+                            <p class="text-xs text-slate-500">${state.periodLocked ? '🔒 Период заблокирован' : 'Редактирование записи табеля'}</p>
+                        </div>
+                        <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+                    </div>
+
+                    <div class="grid grid-cols-6 gap-1.5">
+                        ${Object.keys(STATUS_META).map(code => {
+                            const active = log.status === code;
+                            const m = STATUS_META[code];
+                            return `<button onclick="setEmpStatus('${empId}', ${day}, '${code}'); openCellEditModal('${empId}', ${day});" class="py-2 rounded-xl text-xs font-extrabold border ${active ? `${m.bg} text-white border-transparent` : 'bg-slate-50 text-slate-600 border-slate-200'}">${code}</button>`;
+                        }).join('')}
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-xs font-bold text-slate-500">Часы за смену</label>
+                        <div class="flex gap-2">
+                            ${HOUR_OPTIONS.map(h => `
+                                <button onclick="setEmpHours('${empId}', ${day}, ${h}); openCellEditModal('${empId}', ${day});" class="flex-1 py-2 rounded-xl text-sm font-bold ${log.hours === h ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}">${h}</button>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-xs font-bold text-slate-500">Разделить день (2 объекта)</label>
+                        <button onclick="applySplitDemo('${empId}', ${day})" class="w-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-xs py-2.5 rounded-xl">
+                            Поставить 4/4 (ЖК Северный + Школа №14)
+                        </button>
+                    </div>
+
+                    <button onclick="closeModal()" class="w-full bg-blue-600 text-white font-bold text-sm py-3 rounded-xl">Готово</button>
+                </div>
+            `);
+        }
+
+        function applySplitDemo(empId, day) {
+            if (state.periodLocked) return;
+            const log = getLog(empId, day);
+            log.status = 'Я';
+            log.hours = 8;
+            log.overtime = 0;
+            log.split = { 'site-1': 4, 'site-2': 4 };
+            state.pendingChangesCount++;
+            closeModal();
+            showToast('День разделён: 4ч / 4ч', '🔀');
+            render();
+        }
+
+        function openAddAdjustmentModal(empId) {
+            showModal(`
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-extrabold text-slate-900 text-base">Новая операция</h3>
+                        <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+                    </div>
+                    <div class="space-y-3">
+                        <select id="adj-type" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold">
+                            <option value="neg">Аванс / Удержание (-)</option>
+                            <option value="pos">Премия / Доплата (+)</option>
+                        </select>
+                        <input id="adj-title" type="text" placeholder="Название (например, Аванс)" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm">
+                        <input id="adj-amount" type="number" placeholder="Сумма, ₽" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold">
+                    </div>
+                    <button onclick="saveAdjustment('${empId}')" class="w-full bg-blue-600 text-white font-bold text-sm py-3 rounded-xl">Добавить</button>
+                </div>
+            `);
+        }
+
+        function saveAdjustment(empId) {
+            const type = document.getElementById('adj-type').value;
+            const title = document.getElementById('adj-title').value.trim() || (type === 'neg' ? 'Аванс' : 'Премия');
+            const rawAmount = parseInt(document.getElementById('adj-amount').value, 10);
+            if (!rawAmount || rawAmount <= 0) {
+                showToast('Введите корректную сумму', '⚠️');
+                return;
+            }
+            state.adjustments.push({
+                id: 'adj-' + Date.now(),
+                empId,
+                date: '23 дек',
+                title,
+                amount: type === 'neg' ? -rawAmount : rawAmount
+            });
+            closeModal();
+            showToast('Операция добавлена', '💰');
+            render();
+        }
+
+        // ============================================================
+        // 10. ГЛАВНЫЙ ЦИКЛ РЕНДЕРА
+        // ============================================================
+
+        function render() {
+            const main = document.getElementById('main-content');
+            switch (state.activeTab) {
+                case 'sites':     main.innerHTML = renderSites(); break;
+                case 'shift':     main.innerHTML = renderShift(); break;
+                case 'timesheet': main.innerHTML = renderTimesheet(); break;
+                case 'people':    main.innerHTML = renderPeople(); break;
+                case 'more':      main.innerHTML = renderMore(); break;
+                default:          main.innerHTML = renderShift();
+            }
+            renderBottomNav();
+        }
+
+        // Запуск приложения
+        render();
+    </script>
+</body>
+</html>
